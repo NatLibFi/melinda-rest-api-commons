@@ -264,7 +264,7 @@ async function callback(callbackParams: CallbackArgs) {
 
   async function sendMessagesToQueue() {
     if (sentToQueue) {
-      const messages = getFixture('input.json') as SendToQueueParams[];
+      const messages = getFixture('input.json') as unknown as SendToQueueParams[];
       // {queue, correlationId, headers, data}
 
       const promises = messages.map(message => amqpOperator.sendToQueue(message));

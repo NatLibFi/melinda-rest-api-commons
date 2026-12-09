@@ -51,7 +51,7 @@ function callback(callbackParams: CallbackArgs) {
     };
   }
 
-  const record = new MarcRecord(getFixture('record.json') as MarcRecordObject, {subfieldValues: false});
+  const record = new MarcRecord(getFixture('record.json') as unknown as MarcRecordObject, {subfieldValues: false});
   const expectedRecord = getFixture('expectedRecord.json');
 
   debug(`Running fixer with settings ${settings}.`);
