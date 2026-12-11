@@ -32,8 +32,8 @@ export interface LogItemBase {
   blobSequenceStart?: number;
   blobSequenceEnd?: number;
   protected?: boolean;
-  creationTime?: Date;
-  modificationTime?: Date;
+  creationTime?: string | Date;
+  modificationTime?: string | Date;
 }
 
 /**
@@ -67,8 +67,8 @@ export type LogItem = LogItemBase & LogItemPayload;
  * legitimately use dot notation and $-operators.
  */
 export interface LogQueryParams {
-  limit?: number | string;
-  skip?: number | string;
+  limit?: string;
+  skip?: string;
   [key: string]: unknown;
 }
 
@@ -78,8 +78,8 @@ export interface ExpandedLogListParams {
   // rather than string[]
   logItemTypes?: unknown;
   catalogers?: string[];
-  dateBefore?: string | Date;
-  dateAfter?: string | Date;
+  dateBefore?: string;
+  dateAfter?: string;
   // kept for backwards compatibility only; no longer changes the match
   test?: boolean;
 }
@@ -233,7 +233,7 @@ export default async function (MONGO_URI: string, dbName = 'rest-api', deps: {co
 
   // Query log items
   // @param params query params
-  async function query({limit = 5, skip = 0, ...rest}: LogQueryParams): Promise<WithId<LogItem>[]> {
+  async function query({limit = '5', skip = '0', ...rest}: LogQueryParams): Promise<WithId<LogItem>[]> {
     logger.debug(`Query params: ${JSON.stringify(rest)}`);
     logger.debug(`Limit and skip params: ${limit} | ${skip}`);
     // rest is a trusted query object (see LogQueryParams); the logItemType
@@ -246,8 +246,8 @@ export default async function (MONGO_URI: string, dbName = 'rest-api', deps: {co
     const result = await logCollection
       .find(rest as Filter<WithId<LogItem>>)
       .sort({creationTime: 1})
-      .skip(parseInt(String(skip), 10))
-      .limit(parseInt(String(limit), 10))
+      .skip(parseInt(skip, 10))
+      .limit(parseInt(limit, 10))
       .toArray();
     //logger.debug(`Query result: ${result}`);
     logger.debug(`Query result: ${result.length > 0 ? `Found ${result.length} log items! (skip: ${skip} limit: ${limit})` : 'Not found!'}`);
@@ -312,13 +312,13 @@ export default async function (MONGO_URI: string, dbName = 'rest-api', deps: {co
   // @param params
   //   logItemTypes: String array of logItemTypes. Defaults [LOG_ITEM_TYPE.MERGE_LOG, LOG_ITEM_TYPE.MATCH_LOG]. When provided, must be an array and every element is validated (unknown types throw).
   //   catalogers: String array of wanted catalogers. Defaults [].
-  //   dateBefore: upper bound, the day itself is EXCLUDED. 'YYYY-MM-DD' or Date, anchored to UTC. Defaults new Date().
-  //   dateAfter: lower bound, the day itself is INCLUDED. 'YYYY-MM-DD' or Date, anchored to UTC. Defaults '1970-01-01' (no lower bound).
+  //   dateBefore: upper bound, the day itself is EXCLUDED. UTC 'YYYY-MM-DD' string. Defaults to today (UTC).
+  //   dateAfter: lower bound, the day itself is INCLUDED. UTC 'YYYY-MM-DD' string. Defaults '1970-01-01' (no lower bound).
   //   test: kept for backwards compatibility only; no longer changes the match.
   // test no longer changes the match behaviour (kept in the
   // signature for backwards compatibility only)
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  async function getExpandedListOfLogs({logItemTypes, catalogers = [], dateBefore = new Date(), dateAfter = '1970-01-01', test: _test = false}: ExpandedLogListParams): Promise<ExpandedLogListItem[]> {
+  async function getExpandedListOfLogs({logItemTypes, catalogers = [], dateBefore, dateAfter = '1970-01-01', test: _test = false}: ExpandedLogListParams): Promise<ExpandedLogListItem[]> {
     // An explicitly provided logItemTypes is validated per element (unknown
     // types throw); when it is omitted, the trusted default pair is used so
     // legacy callers that never pass it keep working unchanged
@@ -339,11 +339,11 @@ export default async function (MONGO_URI: string, dbName = 'rest-api', deps: {co
       });
     }
     logger.debug(`commons/getExpandedListOfLogs: logItemTypes: ${JSON.stringify(wantedLogItemTypes)}, dateAfter: ${dateAfter}, dateBefore: ${dateBefore}, catalogers: ${JSON.stringify(catalogers)}`);
-    logger.silly(JSON.stringify(generateMatchObject({logItemTypes: wantedLogItemTypes, catalogers, dateBefore, dateAfter})));
+    logger.silly(JSON.stringify(generateMatchObject({logItemTypes: wantedLogItemTypes, catalogers, dateBefore: dateBefore ?? todayUtcDay(), dateAfter})));
     //logger.debug(`Getting expanded list of logs`);
     const pipeline: Document[] = [
       // currently return only MERGE_LOG and MATCH_LOG
-      generateMatchObject({logItemTypes: wantedLogItemTypes, catalogers, dateBefore, dateAfter}),
+      generateMatchObject({logItemTypes: wantedLogItemTypes, catalogers, dateBefore: dateBefore ?? todayUtcDay(), dateAfter}),
       {
         '$sort':
           {'correlationId': 1, 'logItemType': 1, 'creationTime': 1}
@@ -382,9 +382,19 @@ export default async function (MONGO_URI: string, dbName = 'rest-api', deps: {co
     logger.debug(`Query result: ${fixedResult.length > 0 ? `Found ${fixedResult.length} log items!` : 'Not found!'}`);
     return fixedResult;
 
+    // Today's UTC date as 'YYYY-MM-DD' (used as the dateBefore default: the
+    // exclusive upper bound is then tomorrow's UTC midnight, matching the
+    // previous new Date() default)
+    function todayUtcDay(): string {
+      const now = new Date();
+      const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(now.getUTCDate()).padStart(2, '0');
+      return `${now.getUTCFullYear()}-${month}-${day}`;
+    }
+
     // Generate match object for aggregation pipeline
     // @param params
-    function generateMatchObject({logItemTypes, catalogers, dateBefore, dateAfter}: {logItemTypes: string[], catalogers: string[], dateBefore: string | Date, dateAfter: string | Date}) {
+    function generateMatchObject({logItemTypes, catalogers, dateBefore, dateAfter}: {logItemTypes: string[], catalogers: string[], dateBefore: string, dateAfter: string}) {
        const matchOptions = {
          '$match': {
            'logItemType': logItemTypes.length > 0 ? {'$in': logItemTypes} : /.*/ui,
@@ -405,12 +415,9 @@ export default async function (MONGO_URI: string, dbName = 'rest-api', deps: {co
        return matchOptions;
 
        // Date string 'YYYY-MM-DD' -> UTC midnight of that day (inclusive
-       // lower bound). Date instance or any other string format -> parsed
-       // with Date (a timestamp, not a day).
-       function dateToUtcStartOfDay(value: string | Date): Date {
-         if (value instanceof Date) {
-           return value;
-         }
+       // lower bound). Any other string format -> parsed with Date (a
+       // timestamp, not a day).
+       function dateToUtcStartOfDay(value: string): Date {
          const parts = String(value).slice(0, 10).split('-');
          if (parts.length === 3) {
            return new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
@@ -419,12 +426,9 @@ export default async function (MONGO_URI: string, dbName = 'rest-api', deps: {co
        }
 
        // Date string 'YYYY-MM-DD' -> UTC midnight of the NEXT day (exclusive
-       // upper bound). Date instance or any other string format -> parsed
-       // with Date (a timestamp, not a day).
-       function dateToUtcExclusiveUpperBound(value: string | Date): Date {
-         if (value instanceof Date) {
-           return value;
-         }
+       // upper bound). Any other string format -> parsed with Date (a
+       // timestamp, not a day).
+       function dateToUtcExclusiveUpperBound(value: string): Date {
          const parts = String(value).slice(0, 10).split('-');
          if (parts.length === 3) {
            return new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])) + 86400000);

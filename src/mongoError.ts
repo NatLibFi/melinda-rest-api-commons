@@ -21,8 +21,7 @@ export async function withMongoError<T>(fn: () => Promise<T>): Promise<T> {
     if (!(error instanceof MongoDriverError)) {
       throw error;
     }
-    const apiError = error as unknown as ApiError;
-    const errorMessage = apiError.payload || apiError.message || '';
+    const errorMessage = (error as {payload?: unknown}).payload || error.message || '';
     logError(error);
     throw new ApiError(httpStatus.INTERNAL_SERVER_ERROR, `Mongo errored: ${errorMessage}`);
   }

@@ -117,7 +117,7 @@ test('getExpandedListOfLogs throws ApiError when logItemTypes contains an unknow
   );
 });
 
-test('getExpandedListOfLogs uses Date instances for dateBefore and dateAfter as-is', async () => {
+test('getExpandedListOfLogs accepts UTC YYYY-MM-DD strings for dateBefore and dateAfter', async () => {
   const logItem = {
     logItemType: 'MERGE_LOG',
     cataloger: 'IMP_TEST1',
@@ -125,13 +125,15 @@ test('getExpandedListOfLogs uses Date instances for dateBefore and dateAfter as-
     blobSequence: 1
   };
   await mongoLogOperator.addLogItem(logItem);
-  // both bounds as Date instances: the match must use them as-is (no UTC
-  // midnight anchoring), so the freshly created log is inside the window
+  // both bounds as UTC 'YYYY-MM-DD' strings: the freshly created log
+  // (created now) is inside the [today UTC midnight, tomorrow UTC midnight)
+  // window
+  const utcDay = (offsetDays: number): string => new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
   const result = await mongoLogOperator.getExpandedListOfLogs({
     logItemTypes: ['MERGE_LOG'],
     catalogers: ['IMP_TEST1'],
-    dateBefore: new Date(Date.now() + 60 * 60 * 1000),
-    dateAfter: new Date(Date.now() - 60 * 60 * 1000)
+    dateBefore: utcDay(1),
+    dateAfter: utcDay(0)
   });
   const own = result.filter(entry => entry.correlationId === logItem.correlationId);
   assert.equal(own.length, 1);
@@ -175,7 +177,7 @@ test('getExpandedListOfLogs with a valid logItemTypes array still works', async 
     blobSequence: 1
   };
   await mongoLogOperator.addLogItem(logItem);
-  const result = await mongoLogOperator.getExpandedListOfLogs({logItemTypes: ['MERGE_LOG'], catalogers: ['IMP_TEST1'], dateBefore: new Date(Date.now() + 60 * 60 * 1000)});
+  const result = await mongoLogOperator.getExpandedListOfLogs({logItemTypes: ['MERGE_LOG'], catalogers: ['IMP_TEST1'], dateBefore: new Date(Date.now() + 86400000).toISOString().slice(0, 10)});
   const own = result.filter(entry => entry.correlationId === logItem.correlationId);
   assert.equal(own.length, 1);
   assert.equal(own[0]?.logItemType, 'MERGE_LOG');

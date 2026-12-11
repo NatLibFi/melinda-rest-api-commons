@@ -52,8 +52,8 @@ export interface QueueItem {
   messages?: unknown[];
   errorMessage?: string;
   errorStatus?: string | number;
-  creationTime?: Date;
-  modificationTime?: Date;
+  creationTime?: string | Date;
+  modificationTime?: string | Date;
 }
 
 /* QueueItem:
@@ -609,13 +609,7 @@ export default async function (MONGO_URI: string, collection: string, db = 'rest
     debug(`showAll: ${showAll}, showOperations: ${showOperations}, showOperationSettings: ${showOperationSettings}, showRecordLoadParams: ${showRecordLoadParams}, showImportJobState: ${showImportJobState}`);
     debug(`${JSON.stringify(combinedShowParams)}`);
 
-    // NOTE: the show-* params are parsed with the shared parseBoolean, whose
-    // semantics are: undefined -> false, numeric strings via Boolean(Number(v))
-    // ('0' -> false, '1' -> true), other non-empty non-'false' strings -> true.
-    // The runtime values (boolean | 0) are outside parseBoolean's declared
-    // string|undefined input type - cast at the boundary, runtime behaviour
-    // is unchanged.
-    if (parseBoolean(showAll as unknown as string | undefined)) {
+    if (parseBoolean(String(showAll))) {
       debug(`ShowAll: ${showAll}`);
       return {
         _id: 0
@@ -631,7 +625,7 @@ export default async function (MONGO_URI: string, collection: string, db = 'rest
 
     const result: string[] = Object.keys(combinedShowParams)
       //.filter(param => param !== 'showAll' && combinedShowParams[param] !== true && combinedShowParams[param] !== 1 && combinedShowParams[param] !== '1')
-      .filter(param => param !== 'showAll' && !parseBoolean(combinedShowParams[param] as unknown as string | undefined))
+      .filter(param => param !== 'showAll' && !parseBoolean(String(combinedShowParams[param])))
       .filter((param): param is keyof typeof showParamToField => param in showParamToField)
       .map(param => showParamToField[param]);
     logger.silly(`We want to exclude from projection: ${JSON.stringify(result)}`);
@@ -699,7 +693,7 @@ export default async function (MONGO_URI: string, collection: string, db = 'rest
     }
 
     // configurable "no progress" window (default 1 minute)
-    const timeoutTime = new Date(new Date(modificationTime as Date).getTime() + timeoutMinutes * 60000);
+    const timeoutTime = new Date(new Date(modificationTime ?? '').getTime() + timeoutMinutes * 60000);
     logger.silly(`${correlationId} timeOut @ ${timeoutTime}`);
 
     if (timeoutTime < new Date()) {

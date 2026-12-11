@@ -77,12 +77,12 @@ defaults to `'rest-api'`.
 | Method | Description | Returns |
 |--------|-------------|---------|
 | `addLogItem(logItem)` | Add a log item | `void` |
-| `query(params)` | Query log items with a trusted internal query object (defaults: limit 5, skip 0) | `LogItem[]` |
+| `query(params)` | Query log items with a trusted internal query object (`limit`/`skip` are strings, defaults `'5'`/`'0'`) | `LogItem[]` |
 | `queryById(correlationId, logItemType?, skip?, limit?)` | Get log items for one `correlationId` (defaults: `logItemType` `MERGE_LOG`, limit 1) | `LogItem[]` |
 | `getListOfLogs(logItemType?)` | Get the list of `correlationId`s that have logs of a given type (default `MERGE_LOG`) | `string[]` |
 | `getListOfCatalogers()` | Get the list of catalogers over all logs | `string[]` |
 | `getListOfCorrelationIds()` | Get the list of `correlationId`s over all logs | `string[]` |
-| `getExpandedListOfLogs(params)` | Aggregated log list per `correlationId` + `logItemType` with cataloger, creation time and record count; optional filters `logItemTypes`, `catalogers`, `dateBefore`, `dateAfter` (a provided `logItemTypes` is validated element-wise, unknown element rejects with 400; `dateBefore` is an exclusive upper bound and `dateAfter` an inclusive lower bound on `creationTime`, UTC `'YYYY-MM-DD'` or `Date`, defaults now / epoch = no effective filter) | `ExpandedLogListItem[]` |
+| `getExpandedListOfLogs(params)` | Aggregated log list per `correlationId` + `logItemType` with cataloger, creation time and record count; optional filters `logItemTypes`, `catalogers`, `dateBefore`, `dateAfter` (a provided `logItemTypes` is validated element-wise, unknown element rejects with 400; `dateBefore` is an exclusive upper bound and `dateAfter` an inclusive lower bound on `creationTime`, UTC `'YYYY-MM-DD'` strings, defaults today (UTC) / epoch = no effective filter) | `ExpandedLogListItem[]` |
 | `protect(correlationId, blobSequence?)` | Mark matching log items as protected (idempotent) | `UpdateResult` |
 | `unprotect(correlationId, blobSequence?)` | Mark matching log items as unprotected, so regular cleaning can remove them | `UpdateResult` |
 | `remove(correlationId, force?)` | Remove log items for a `correlationId`; protected items are kept unless `force` | `DeleteResult` |
