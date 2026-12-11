@@ -7,7 +7,7 @@ import {inspect} from 'util';
  * A conversion:source result collected from the Melinda f884s
  */
 export interface F884Result {
-  conversion: string | undefined;
+  conversion?: string;
   source: string;
   firstDate: string;
   lastDate: string;
