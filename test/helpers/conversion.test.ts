@@ -19,6 +19,7 @@ describe('services/conversion', () => {
   });
   const conversionService = createConversionService();
 
+  // ! = non-null assertion: getFixture returns string | undefined, but these fixture files are committed to the repo
   const marcRecord = new MarcRecord(JSON.parse(getFixture({components: ['json1']})!), {subfieldValues: false});
   const marcXml = getFixture({components: ['marcxml1']})!;
   const iso2709 = getFixture({components: ['iso2709_1']})!;
