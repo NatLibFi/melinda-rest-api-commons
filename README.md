@@ -153,6 +153,12 @@ calling convention changed:
    file as an async `error` event on the stream.
 4. `getOne` is now async (returns a Promise); invalid input is rejected with
    `ApiError` 400 before any query is issued.
+5. The five public constants (`QUEUE_ITEM_STATE`, `IMPORT_JOB_STATE`,
+   `OPERATIONS`, `LOG_ITEM_TYPE`, `CONVERSION_FORMATS`) no longer use
+   `as const`; the literal-union types derived from them (e.g.
+   `ImportJobStateValue`) are now explicit string-literal unions. TypeScript
+   consumers typing values with `typeof CONST`-derived literal types may
+   need to adjust.
 
 ## Constants
 

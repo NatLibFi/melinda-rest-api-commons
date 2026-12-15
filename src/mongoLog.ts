@@ -6,16 +6,16 @@ import {logError, assertString} from './utils.ts';
 import {withMongoError} from './mongoError.ts';
 import {LOG_ITEM_TYPE} from './constants.ts';
 
-// The persisted logItemType values always come from the as-const
-// LOG_ITEM_TYPE object, so the union type uses the constant's literal
+// The persisted logItemType values always come from the LOG_ITEM_TYPE
+// object, so the union type is an explicit literal union of the constant's
 // value types (mirrors ImportJobStateValue in mongo.ts)
-export type LogItemType = (typeof LOG_ITEM_TYPE)[keyof typeof LOG_ITEM_TYPE];
+export type LogItemType = 'INPUT_RECORD_LOG' | 'MERGE_LOG' | 'MATCH_LOG' | 'RESULT_RECORD_LOG' | 'SPLITTER_LOG' | 'LOAD_PROCESS_LOG';
 
 /**
  * Management metadata common to every log item type.
  *
- * `logItemType` stays plain string: callers may pass any of the as-const
- * LOG_ITEM_TYPE values, legacy documents may hold values that no longer
+ * `logItemType` stays plain string: callers may pass any of the LOG_ITEM_TYPE
+ * values, legacy documents may hold values that no longer
  * exist in the constants, and addLogItem stores unknown types with only a
  * warning (see the "warn path" tests in mongoLog-protect.test).
  *
@@ -191,9 +191,9 @@ export default async function (MONGO_URI: string, dbName = 'rest-api', deps: {co
   }
 
   // the free-form logItemType strings (caller input / Mongo docs) are
-  // matched against the as-const LOG_ITEM_TYPE (literal-typed values), so
-  // the values are widened to string[] for the membership checks. A type
-  // guard (`value is LogItemType`) would not help: every call site only
+  // matched against the LOG_ITEM_TYPE values, which are plain strings, so
+  // the membership checks compare strings directly. A type guard
+  // (`value is LogItemType`) would not help: every call site only
   // uses the boolean result, and unknown values must stay valid strings
   // (the "warn" paths in addLogItem / query store them).
   // Check whether a value is a known LOG_ITEM_TYPE

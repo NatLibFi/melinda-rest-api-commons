@@ -1,9 +1,9 @@
 // QueueItemState flows: see README.md
-// Most constant objects are `as const`, so their members have exact string
-// literal types: callers get precise value types, and unions can be derived
-// from them (e.g. ImportJobStateValue from IMPORT_JOB_STATE). QUEUE_ITEM_STATE
-// is deliberately typed plain strings: QueueItem.queueItemState is free-form
-// string (see mongo.ts), so a literal union would not match the data.
+// All constant objects are deliberately typed plain strings: the derived
+// union types (e.g. ImportJobStateValue in mongo.ts, LogItemType in
+// mongoLog.ts) are explicit string-literal unions. QUEUE_ITEM_STATE has no
+// derived union: QueueItem.queueItemState is free-form string (see
+// mongo.ts), so a literal union would not match the data.
 
 export const QUEUE_ITEM_STATE = {
   VALIDATOR: {
@@ -33,13 +33,13 @@ export const IMPORT_JOB_STATE = {
   DONE: 'DONE',
   ERROR: 'ERROR',
   ABORT: 'ABORT'
-} as const;
+};
 
 export const OPERATIONS = {
   CREATE: 'CREATE',
   UPDATE: 'UPDATE',
   FIX: 'FIX'
-} as const;
+};
 
 export const CHUNK_SIZE = 100;
 
@@ -52,11 +52,11 @@ export const LOG_ITEM_TYPE = {
   RESULT_RECORD_LOG: 'RESULT_RECORD_LOG',
   SPLITTER_LOG: 'SPLITTER_LOG',
   LOAD_PROCESS_LOG: 'LOAD_PROCESS_LOG'
-} as const;
+};
 
 export const CONVERSION_FORMATS = {
   MARCXML: 'MARCXML',
   ISO2709: 'ISO2709',
   JSON: 'JSON',
   ALEPHSEQ: 'ALEPHSEQ'
-} as const;
+};

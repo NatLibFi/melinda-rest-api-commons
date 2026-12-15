@@ -10,19 +10,19 @@ import {QUEUE_ITEM_STATE, IMPORT_JOB_STATE, OPERATIONS} from './constants.ts';
 import {logError, assertString, assertNumber, assertImportJobStateFilter} from './utils.ts';
 import {withMongoError} from './mongoError.ts';
 
-// The persisted importJobState values always come from the as-const
-// IMPORT_JOB_STATE object (setImportJobState rejects any other string), so
-// the field uses the constant's literal value types instead of free-form
+// The persisted importJobState values always come from the IMPORT_JOB_STATE
+// object (setImportJobState rejects any other string), so the field uses an
+// explicit literal union of the constant's value types instead of free-form
 // string
-export type ImportJobStateValue = (typeof IMPORT_JOB_STATE)[keyof typeof IMPORT_JOB_STATE];
+export type ImportJobStateValue = 'EMPTY' | 'QUEUING' | 'IN_QUEUE' | 'IMPORTING' | 'PROCESSING' | 'DONE' | 'ERROR' | 'ABORT';
 
 /**
  * A queueItem document in the queue collection.
  *
  * Free-form string fields (queueItemState, operation, operations,
- * cataloger, ...) stay plain string: callers may pass any of the
- * as-const constant values, and legacy documents may hold values that
- * no longer exist in the constants. The persisted `records` and
+ * cataloger, ...) stay plain string: callers may pass any of the constant
+ * values, and legacy documents may hold values that no longer exist in the
+ * constants. The persisted `records` and
  * `messages` arrays are unknown[] on purpose: they store heterogeneous
  * persisted data (recordResponseItems, message payloads), not the
  * in-flight AMQP payload shapes (amqp.ts QueueItemRecordPayload /
@@ -331,7 +331,7 @@ export default async function (MONGO_URI: string, collection: string, db = 'rest
         CREATE: IMPORT_JOB_STATE.EMPTY,
         UPDATE: IMPORT_JOB_STATE.EMPTY,
         FIX: IMPORT_JOB_STATE.EMPTY
-      },
+      } as QueueItem['importJobState'],
       records: [],
       errorMessage: '',
       errorStatus: '',
@@ -380,7 +380,7 @@ export default async function (MONGO_URI: string, collection: string, db = 'rest
         CREATE: IMPORT_JOB_STATE.EMPTY,
         UPDATE: IMPORT_JOB_STATE.EMPTY,
         FIX: IMPORT_JOB_STATE.EMPTY
-      },
+      } as QueueItem['importJobState'],
       records: [],
       errorMessage: '',
       errorStatus: '',
@@ -697,8 +697,8 @@ export default async function (MONGO_URI: string, collection: string, db = 'rest
     logger.silly(`${correlationId} timeOut @ ${timeoutTime}`);
 
     if (timeoutTime < new Date()) {
-      // the as-const constants yield literal-typed values, so the terminal
-      // states are widened to string[] to compare against the free-form
+      // the constants hold plain string values, so the terminal states
+      // are compared as strings against the free-form
       // importJobState strings read from Mongo documents
       const finalImportJobStates: string[] = [IMPORT_JOB_STATE.ABORT, IMPORT_JOB_STATE.DONE, IMPORT_JOB_STATE.EMPTY, IMPORT_JOB_STATE.ERROR];
       if (!finalImportJobStates.includes(importJobState.CREATE)) {
@@ -998,7 +998,8 @@ export default async function (MONGO_URI: string, collection: string, db = 'rest
     logger.info(`Setting queue-item state ${state} for ${correlationId}${errorString} to ${collection}`);
 
     // the state comes in as a free-form string (caller input), so the
-    // as-const values are collected as string for the membership check
+    // plain-string constant values are collected as string for the
+    // membership check
     // (the nested VALIDATOR/IMPORTER objects are never equal to a state
     // string, so only the top-level terminal states are enumerated)
     const allQueueItemStates: string[] = [
